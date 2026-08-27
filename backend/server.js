@@ -5,10 +5,10 @@ const pool=require('./src/config/db')
 const testConnection = async () => {
     try {
 const result = await pool.query(`
-    SELECT * FROM users
+    SELECT NOW();
 `);
 
-
+console.log("PostgreSQL connection successful:");
     } catch (error) {
         console.error("PostgreSQL connection failed:", error);
     }

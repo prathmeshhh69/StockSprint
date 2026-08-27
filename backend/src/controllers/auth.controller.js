@@ -72,4 +72,90 @@ async function register(req,res){
         })
     }
 }
-module.exports={register}
+
+async function loginUser(req, res) {
+    const { email, username, password } = req.body;
+
+    try {
+        if ((!email && !username) || !password) {
+            return res.status(400).json({
+                message: "Email or username and password are required"
+            });
+        }
+
+        const result = await pool.query(
+            `
+            SELECT
+                id,
+                name,
+                username,
+                email,
+                password_hash,
+                wallet_balance,
+                starting_balance,
+                xp_points,
+                current_level,
+                created_at
+            FROM users
+            WHERE email = $1 OR username = $2
+            LIMIT 1
+            `,
+            [email || null, username || null]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(401).json({
+                message: "Invalid credentials"
+            });
+        }
+
+        const user = result.rows[0];
+
+        const isPasswordValid = await bcrypt.compare(
+            password,
+            user.password_hash
+        );
+
+        if (!isPasswordValid) {
+            return res.status(401).json({
+                message: "Invalid credentials"
+            });
+        }
+
+        const token = jwt.sign(
+            {
+                userId: user.id
+            },
+            process.env.JWT_SECRET,
+            {
+                expiresIn: "1d"
+            }
+        );
+
+        delete user.password_hash;
+
+        res.cookie("token", token, {
+            httpOnly: true,
+            sameSite: "lax",
+            maxAge: 24 * 60 * 60 * 1000
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "User logged in successfully",
+            data: {
+                user,
+                token
+            }
+        });
+
+    } catch (err) {
+        console.error("Login error:", err);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+}
+module.exports={register,loginUser}
