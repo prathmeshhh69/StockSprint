@@ -55,7 +55,7 @@ async function register(req,res){
                 expiresIn: "1d",
             }
         );
-
+       res.cookie("token",token)
      
         return res.status(201).json({
             success: true,
@@ -158,4 +158,26 @@ async function loginUser(req, res) {
         });
     }
 }
-module.exports={register,loginUser}
+
+async function getMe(req,res){
+    try{
+        const userId=req.user.id
+        const result=await pool.query(
+            `SELECT id, name, username, email, wallet_balance, 
+                    starting_balance, xp_points, current_level
+             FROM users
+             WHERE id=$1`,
+            [userId]
+        )
+
+        return res.status(200).json({
+            success:true,
+            data:result.rows[0]
+        })
+    }catch(err){
+        return res.status(500).json({
+            message:"Internal server error"
+        })
+    }
+}
+module.exports={register,loginUser,getMe}
